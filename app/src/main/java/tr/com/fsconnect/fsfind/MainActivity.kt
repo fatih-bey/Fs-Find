@@ -93,7 +93,12 @@ fun FSFindEkrani() {
                         File(kok, "Download"),
                         File(kok, "Pictures"),
                         File(kok, "DCIM"),
-                        File(kok, "Documents")
+                        File(kok, "Documents"),
+                        File(kok, "Movies"),
+                        File(kok, "Android/media/com.whatsapp/WhatsApp/Media"),
+                        File(kok, "WhatsApp/Media"),
+                        File(kok, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media"),
+                        File(kok, "Android/media/org.telegram.messenger/Telegram")
                     )
                     val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
                     val liste = mutableListOf<DosyaBilgi>()
