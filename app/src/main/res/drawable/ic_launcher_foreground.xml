@@ -1,18 +1,40 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <group
-        android:scaleX="0.58"
-        android:scaleY="0.58"
-        android:translateX="5.04"
-        android:translateY="5.04">
-        <path
-            android:fillColor="#38BDF8"
-            android:pathData="M10,4H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2h-8L10,4z"/>
-        <path
-            android:fillColor="#0F172A"
-            android:pathData="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5C16,5.91 13.09,3 9.5,3S3,5.91 3,9.5S5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19L15.5,14zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5S14,7.01 14,9.5S11.99,14 9.5,14z"/>
-    </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dış radar halkası -->
+    <path
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z"
+        android:strokeWidth="2.5"
+        android:strokeColor="#38BDF8"
+        android:strokeAlpha="0.35"
+        android:fillColor="#00000000"/>
+    <!-- Modern dosya/klasör gövdesi -->
+    <path
+        android:pathData="M34,36 L47,36 L52,42 L74,42 C77.3,42 80,44.7 80,48 L80,68 C80,71.3 77.3,74 74,74 L34,74 C30.7,74 28,71.3 28,68 L28,42 C28,38.7 30.7,36 34,36 Z"
+        android:fillColor="#0EA5E9"/>
+    <!-- Üst cam parlama katmanı -->
+    <path
+        android:pathData="M34,46 L74,46 C77.3,46 80,48.7 80,52 L80,68 C80,71.3 77.3,74 74,74 L34,74 C30.7,74 28,71.3 28,68 L28,52 C28,48.7 30.7,46 34,46 Z"
+        android:fillColor="#38BDF8"/>
+    <!-- Büyüteç camı -->
+    <path
+        android:pathData="M52,50 A10,10 0 1,1 51.99,50 Z"
+        android:fillColor="#0F172A"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFF"/>
+    <!-- Büyüteç sapı -->
+    <path
+        android:pathData="M60,67 L69,76"
+        android:strokeWidth="5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"/>
+    <!-- Cam içi parıltı -->
+    <path
+        android:pathData="M48,57 A5,5 0 0,1 53,53"
+        android:strokeWidth="2"
+        android:strokeColor="#38BDF8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"/>
 </vector>
