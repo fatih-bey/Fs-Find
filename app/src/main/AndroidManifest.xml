@@ -7,7 +7,8 @@
 
     <application
         android:label="FS Find"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:requestLegacyExternalStorage="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
             android:name=".MainActivity"
             android:exported="true">

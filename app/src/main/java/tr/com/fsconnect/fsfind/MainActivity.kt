@@ -1,0 +1,308 @@
+package tr.com.fsconnect.fsfind
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
+
+data class DosyaBilgi(
+    val file: File,
+    val isim: String,
+    val yol: String,
+    val boyut: String,
+    val tarihStr: String,
+    val zaman: Long,
+    val kategori: String
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0F172A)) {
+                    FSFindEkrani()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FSFindEkrani() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var izinVar by remember {
+        mutableStateOf(
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager() else true
+            } catch (_: Exception) {
+                false
+            }
+        )
+    }
+    var arama by remember { mutableStateOf("") }
+    var seciliKategori by remember { mutableStateOf("Tümü") }
+    var dosyalar by remember { mutableStateOf<List<DosyaBilgi>>(emptyList()) }
+    var taraniyor by remember { mutableStateOf(false) }
+    var hataMesaji by remember { mutableStateOf<String?>(null) }
+
+    fun tara() {
+        scope.launch {
+            taraniyor = true
+            hataMesaji = null
+            try {
+                val sonuc = withContext(Dispatchers.IO) {
+                    val kok = Environment.getExternalStorageDirectory()
+                    val hedefKlasorler = listOf(
+                        File(kok, "Download"),
+                        File(kok, "Pictures"),
+                        File(kok, "DCIM"),
+                        File(kok, "Documents")
+                    )
+                    val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+                    val liste = mutableListOf<DosyaBilgi>()
+                    for (klasor in hedefKlasorler) {
+                        try {
+                            if (!klasor.exists() || !klasor.canRead()) continue
+                            klasor.walkTopDown()
+                                .onFail { _, _ -> }
+                                .maxDepth(3)
+                                .forEach { f ->
+                                    try {
+                                        if (f.isFile && !f.name.startsWith(".")) {
+                                            val ext = f.extension.lowercase(Locale.getDefault())
+                                            val kat = when (ext) {
+                                                "jpg", "jpeg", "png", "webp", "gif" -> "Resimler"
+                                                "mp4", "mkv", "mov", "avi" -> "Videolar"
+                                                "pdf", "apk", "rar", "zip", "doc", "docx", "xls", "xlsx", "txt" -> "Belgeler"
+                                                else -> "Diğer"
+                                            }
+                                            val kb = f.length() / 1024.0
+                                            val boyut = if (kb > 1024) String.format(Locale.US, "%.1f MB", kb / 1024.0) else String.format(Locale.US, "%.0f KB", kb)
+                                            liste.add(
+                                                DosyaBilgi(
+                                                    file = f,
+                                                    isim = f.name,
+                                                    yol = f.absolutePath,
+                                                    boyut = boyut,
+                                                    tarihStr = sdf.format(Date(f.lastModified())),
+                                                    zaman = f.lastModified(),
+                                                    kategori = kat
+                                                )
+                                            )
+                                        }
+                                    } catch (_: Exception) {}
+                                }
+                        } catch (_: Exception) {}
+                    }
+                    liste.sortedByDescending { it.zaman }.take(200)
+                }
+                dosyalar = sonuc
+            } catch (e: Exception) {
+                hataMesaji = e.message ?: "Tarama hatası"
+            } finally {
+                taraniyor = false
+            }
+        }
+    }
+
+    LaunchedEffect(izinVar) {
+        if (izinVar) tara()
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("FS Find — Son Dosyalar", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = {
+                izinVar = try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager() else true
+                } catch (_: Exception) {
+                    false
+                }
+                if (izinVar) tara()
+            }) {
+                Icon(Icons.Default.Refresh, contentDescription = "Yenile", tint = Color(0xFF38BDF8))
+            }
+        }
+
+        if (hataMesaji != null) {
+            Text("Hata: $hataMesaji", color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+        }
+
+        if (!izinVar && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Tüm dosyalara erişim izni gerekiyor", color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Download, Pictures, DCIM ve Documents klasörlerini taramak için izin verin.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(onClick = {
+                        try {
+                            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            context.startActivity(intent)
+                        } catch (_: Exception) {
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                        }
+                    }) {
+                        Text("İzin Ver")
+                    }
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = arama,
+            onValueChange = { arama = it },
+            placeholder = { Text("Dosya adı ara...") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            listOf("Tümü", "Resimler", "Videolar", "Belgeler").forEach { kat ->
+                FilterChip(
+                    selected = seciliKategori == kat,
+                    onClick = { seciliKategori = kat },
+                    label = { Text(kat, fontSize = 12.sp) }
+                )
+            }
+        }
+
+        val filtreli = dosyalar.filter {
+            (seciliKategori == "Tümü" || it.kategori == seciliKategori) &&
+                (arama.isBlank() || it.isim.contains(arama, ignoreCase = true) || it.yol.contains(arama, ignoreCase = true))
+        }
+
+        if (taraniyor) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color(0xFF38BDF8))
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filtreli, key = { it.yol }) { d ->
+                    DosyaSatiri(d, context) { tara() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DosyaSatiri(d: DosyaBilgi, context: Context, onSilindi: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF1E293B))
+            .clickable {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("yol", d.yol))
+                Toast.makeText(context, "Yol kopyalandı:\n${d.yol}", Toast.LENGTH_SHORT).show()
+            }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (d.kategori == "Resimler") {
+            AsyncImage(
+                model = d.file,
+                contentDescription = d.isim,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))
+            )
+        } else {
+            Box(
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = when (d.kategori) {
+                        "Videolar" -> Icons.Default.VideoFile
+                        "Belgeler" -> Icons.Default.Description
+                        else -> Icons.Default.InsertDriveFile
+                    },
+                    contentDescription = null,
+                    tint = Color(0xFF38BDF8)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(d.isim, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+            Text("${d.tarihStr} • ${d.boyut}", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Text(
+                d.file.parent?.replace("/storage/emulated/0", "") ?: "",
+                color = Color(0xFF38BDF8),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        IconButton(onClick = {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("yol", d.yol))
+            Toast.makeText(context, "Tam yol kopyalandı!", Toast.LENGTH_SHORT).show()
+        }) {
+            Icon(Icons.Default.ContentCopy, contentDescription = "Yolu Kopyala", tint = Color(0xFFCBD5E1))
+        }
+
+        IconButton(onClick = {
+            try {
+                if (d.file.delete()) {
+                    Toast.makeText(context, "Silindi: ${d.isim}", Toast.LENGTH_SHORT).show()
+                    onSilindi()
+                }
+            } catch (_: Exception) {}
+        }) {
+            Icon(Icons.Default.Delete, contentDescription = "Sil", tint = Color(0xFFF87171))
+        }
+    }
+}
