@@ -104,43 +104,48 @@ fun FSFindEkrani() {
                         File(kok, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media"),
                         File(kok, "Android/media/org.telegram.messenger/Telegram")
                     )
-                    val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
-                    val liste = mutableListOf<DosyaBilgi>()
+                    val atlanacak = setOf(".Statuses", "WhatsApp Stickers", "WhatsApp Animated Gifs", ".Shared", "Thumbnails", "cache")
+                    val hamListe = mutableListOf<Pair<File, Long>>()
                     for (klasor in hedefKlasorler) {
                         try {
                             if (!klasor.exists() || !klasor.canRead()) continue
                             klasor.walkTopDown()
+                                .onEnter { dir -> dir.name !in atlanacak && !dir.name.startsWith(".") }
                                 .onFail { _, _ -> }
-                                .maxDepth(4)
+                                .maxDepth(3)
                                 .forEach { f ->
                                     try {
                                         if (f.isFile && !f.name.startsWith(".")) {
-                                            val ext = f.extension.lowercase(Locale.getDefault())
-                                            val kat = when (ext) {
-                                                "jpg", "jpeg", "png", "webp", "gif" -> "Resimler"
-                                                "mp4", "mkv", "mov", "avi" -> "Videolar"
-                                                "pdf", "apk", "rar", "zip", "doc", "docx", "xls", "xlsx", "txt" -> "Belgeler"
-                                                else -> "Diğer"
-                                            }
-                                            val kb = f.length() / 1024.0
-                                            val boyut = if (kb > 1024) String.format(Locale.US, "%.1f MB", kb / 1024.0) else String.format(Locale.US, "%.0f KB", kb)
-                                            liste.add(
-                                                DosyaBilgi(
-                                                    file = f,
-                                                    isim = f.name,
-                                                    yol = f.absolutePath,
-                                                    boyut = boyut,
-                                                    tarihStr = sdf.format(Date(f.lastModified())),
-                                                    zaman = f.lastModified(),
-                                                    kategori = kat
-                                                )
-                                            )
+                                            hamListe.add(f to f.lastModified())
                                         }
                                     } catch (_: Exception) {}
                                 }
                         } catch (_: Exception) {}
                     }
-                    liste.sortedByDescending { it.zaman }.take(250)
+                    val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+                    hamListe
+                        .sortedByDescending { it.second }
+                        .take(250)
+                        .map { (f, zaman) ->
+                            val ext = f.extension.lowercase(Locale.getDefault())
+                            val kat = when (ext) {
+                                "jpg", "jpeg", "png", "webp", "gif" -> "Resimler"
+                                "mp4", "mkv", "mov", "avi" -> "Videolar"
+                                "pdf", "apk", "rar", "zip", "doc", "docx", "xls", "xlsx", "txt" -> "Belgeler"
+                                else -> "Diğer"
+                            }
+                            val kb = f.length() / 1024.0
+                            val boyut = if (kb > 1024) String.format(Locale.US, "%.1f MB", kb / 1024.0) else String.format(Locale.US, "%.0f KB", kb)
+                            DosyaBilgi(
+                                file = f,
+                                isim = f.name,
+                                yol = f.absolutePath,
+                                boyut = boyut,
+                                tarihStr = sdf.format(Date(zaman)),
+                                zaman = zaman,
+                                kategori = kat
+                            )
+                        }
                 }
                 dosyalar = sonuc
                 val mevcutYollar = sonuc.map { it.yol }.toSet()
@@ -218,16 +223,22 @@ fun FSFindEkrani() {
                         Icon(Icons.Default.Share, contentDescription = "Toplu Paylaş", tint = Color(0xFF38BDF8))
                     }
                     IconButton(onClick = {
-                        var silinen = 0
-                        val seciliDosyalar = dosyalar.filter { it.yol in secilenYollar }
-                        for (d in seciliDosyalar) {
-                            try {
-                                if (d.file.delete()) silinen++
-                            } catch (_: Exception) {}
-                        }
-                        Toast.makeText(context, "$silinen dosya silindi", Toast.LENGTH_SHORT).show()
+                        val hedefler = dosyalar.filter { it.yol in secilenYollar }
+                        val hedefYollar = secilenYollar
                         secilenYollar = emptySet()
-                        tara()
+                        dosyalar = dosyalar.filterNot { it.yol in hedefYollar }
+                        scope.launch {
+                            val silinen = withContext(Dispatchers.IO) {
+                                var say = 0
+                                for (d in hedefler) {
+                                    try {
+                                        if (d.file.delete()) say++
+                                    } catch (_: Exception) {}
+                                }
+                                say
+                            }
+                            Toast.makeText(context, "$silinen dosya silindi", Toast.LENGTH_SHORT).show()
+                        }
                     }) {
                         Icon(Icons.Default.Delete, contentDescription = "Toplu Sil", tint = Color(0xFFF87171))
                     }
@@ -319,7 +330,7 @@ fun FSFindEkrani() {
                         onSecimDegis = {
                             secilenYollar = if (seciliMi) secilenYollar - d.yol else secilenYollar + d.yol
                         },
-                        onSilindi = { tara() }
+                        onSilindi = { dosyalar = dosyalar.filterNot { it.yol == d.yol } }
                     )
                 }
             }
